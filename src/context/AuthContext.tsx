@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api, setToken, User, DeveloperProfile, Issue } from '../services/api';
 
 export type AppView =
@@ -12,6 +13,27 @@ export type AppView =
   | 'tracker'
   | 'profile'
   | 'admin';
+
+export const VIEW_TO_PATH: Record<AppView, string> = {
+  landing: '/',
+  dashboard: '/dashboard',
+  discover: '/discover',
+  recommendations: '/recommended',
+  'ai-explainer': '/ai-explainer',
+  guidance: '/guidance',
+  saved: '/saved',
+  tracker: '/tracker',
+  profile: '/profile',
+  admin: '/admin',
+};
+
+const PATH_TO_VIEW: Record<string, AppView> = Object.entries(VIEW_TO_PATH).reduce(
+  (acc, [view, path]) => {
+    acc[path] = view as AppView;
+    return acc;
+  },
+  {} as Record<string, AppView>
+);
 
 interface AuthContextType {
   user: User | null;
@@ -43,7 +65,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<DeveloperProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [currentView, setCurrentView] = useState<AppView>('landing');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const currentView: AppView = PATH_TO_VIEW[location.pathname] ?? 'landing';
+  const setCurrentView = useCallback((view: AppView) => {
+    const targetPath = VIEW_TO_PATH[view] ?? '/';
+    if (location.pathname !== targetPath) {
+      navigate(targetPath);
+    }
+  }, [location.pathname, navigate]);
   const [selectedIssueForExplainer, setSelectedIssueForExplainer] = useState<Issue | null>(null);
   const [savedCount, setSavedCount] = useState<number>(1);
   const [contributionsCount, setContributionsCount] = useState<number>(2);
@@ -121,8 +151,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (role === 'student') {
       await login('alex.dev@university.edu', 'Password123!');
     } else {
-      await login('admin@opensourceonboard.dev', 'Password123!');
-      setCurrentView('admin');
+      const res = await api.login('admin@opensourceonboard.dev', 'Password123!');
+      setToken(res.token);
+      setUser(res.user);
+      setProfile(res.profile);
+      setShowAuthModal(false);
+      navigate('/admin');
     }
   };
 

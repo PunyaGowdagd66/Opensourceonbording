@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { AuthModal } from './components/AuthModal';
@@ -21,41 +22,53 @@ import { AdminPage } from './pages/AdminPage';
 
 import { GitPullRequest, Sparkles, BookOpen, Heart, Github } from 'lucide-react';
 
-const AppContent: React.FC = () => {
-  const { currentView, setCurrentView } = useAuth();
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-xs font-semibold text-slate-500">
+        Restoring session...
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+};
 
-  const renderCurrentView = () => {
-    switch (currentView) {
-      case 'dashboard':
-        return <DashboardPage />;
-      case 'discover':
-        return <DiscoverPage />;
-      case 'recommendations':
-        return <RecommendationsPage />;
-      case 'ai-explainer':
-        return <AiExplainerPage />;
-      case 'guidance':
-        return <ContributionGuidancePage />;
-      case 'saved':
-        return <SavedIssuesPage />;
-      case 'tracker':
-        return <TrackerPage />;
-      case 'profile':
-        return <ProfilePage />;
-      case 'admin':
-        return <AdminPage />;
-      case 'landing':
-      default:
-        return <LandingPage />;
-    }
-  };
+const AppContent: React.FC = () => {
+  const { setCurrentView, loading } = useAuth();
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <Navbar />
 
       <main className="flex-1">
-        {renderCurrentView()}
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+          <Route path="/discover" element={<DiscoverPage />} />
+          <Route path="/recommended" element={<RecommendationsPage />} />
+          <Route path="/ai-explainer" element={<AiExplainerPage />} />
+          <Route path="/guidance" element={<ContributionGuidancePage />} />
+          <Route path="/saved" element={<ProtectedRoute><SavedIssuesPage /></ProtectedRoute>} />
+          <Route path="/tracker" element={<ProtectedRoute><TrackerPage /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route
+            path="/admin"
+            element={
+              loading ? (
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-xs font-semibold text-slate-500">
+                  Restoring session...
+                </div>
+              ) : (
+                <AdminPage />
+              )
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
       {/* Modals */}
